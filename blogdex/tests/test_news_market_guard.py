@@ -222,7 +222,8 @@ class InvestFlowTest(unittest.TestCase):
     def test_spec_no_longer_fixes_section_order(self):
         spec = prompts.KIND_SPECS["invest"]
         self.assertNotIn("'1. ' 요즘 내가 본 시장·뉴스", spec)
-        self.assertIn("메모 양식의 항목 순서를 그대로 따라가지 않습니다", spec)
+        self.assertIn("메모에 적은 생각의 순서를 따릅니다", spec)  # 가운데 순서는 메모, 흐름은 시작·맺음만
+        self.assertIn("시작 방식과 맺음 방식", prompts.flow_block("feeling"))
 
     def test_today_one_liner_and_label_less_ending(self):
         self.assertTrue(pp.ONE_LINER_RE.match("오늘의 한 줄: 흔들려도 괜찮아요."))

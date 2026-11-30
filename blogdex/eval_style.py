@@ -213,7 +213,7 @@ def evaluate(kind: str, body: str, keywords: list[str], memo: str = "", title: s
     if kind in ("food", "hotel"):  # 홈판 규칙: 공백 포함 1,500자 안팎
         lo, hi, n, basis = 1300, 1800, count_chars_ws(body), "공백 포함"
     else:
-        lo, hi = {"invest": (1500, 3000)}.get(kind, (2000, 3200))
+        lo, hi = {"invest": (1500, 3000), "info": (1800, 3200)}.get(kind, (2000, 3200))  # 정보글: 메모가 짧으면 재료만큼(억지로 늘리지 않음)
         n, basis = count_chars(body), "공백 제외"
     checks.append(_check("length", f"분량({basis})", f"{n:,}자", f"{lo:,}~{hi:,}자", lo <= n <= hi,
                          "분량을 %s %s~%s자로 맞출 것(현재 %s자)" % (basis, f"{lo:,}", f"{hi:,}", f"{n:,}")))

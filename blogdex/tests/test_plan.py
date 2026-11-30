@@ -75,5 +75,33 @@ class MemoFlowTest(unittest.TestCase):
             sys_ = prompts.build_system(kind, False, "strict", photo_count=3)
             self.assertIn("[메모 흐름 우선", sys_)
             self.assertIn("작성자 메모에 적힌 순서를 따르고", sys_)  # 사진 규칙도 메모 순서 우선
-        self.assertNotIn("[메모 흐름 우선", prompts.build_system("info", False, "strict"))
+        info = prompts.build_system("info", False, "strict")
+        self.assertIn("[메모 흐름 우선 - 정보글]", info)
+        self.assertNotIn("[메모 흐름 우선 - 맛집글", info)
+        self.assertNotIn("[메모 흐름 우선", prompts.build_system("invest", False, "strict"))
+        self.assertIn("섹션마다 최대 1문장", prompts.build_keyword_fix_prompt("본문", ["키워드"], 2000, {"키워드": 1}, "info"))
+        self.assertIn("1,800자 이상", prompts.KIND_SPECS["info"])
         self.assertIn("이야기 순서를 바꾸지 않습니다", prompts.plan_block({"main": "x", "subs": [], "needs": "y"}))
+
+
+class InvestSmoothTest(unittest.TestCase):
+    def setUp(self):
+        p = mock.patch.dict(os.environ, {"BLOGDEX_MOCK": "1"})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_smooth_after_removal(self):
+        body = ("요즘 시장이 흔들린다.\n이 종목은 무조건 오른다.\n그래도 나는 원칙을 지킨다.\n\n"
+                "한 줄 정리: 흔들려도 원칙대로 간다.\n\n#코스피 #투자일기 #원칙")
+        fin = {"body": body, "chars": 50, "notes": []}
+        seen = []
+        real = A.llm.ask_text
+        def spy(system, user, **kw):
+            seen.append(user.split("\n", 1)[0])
+            return real(system, user, **kw)
+        with mock.patch.object(A.llm, "ask_text", side_effect=spy):
+            list(A._enforce_invest_guard(fin, "", {}, "invest", {}, [], "t", [], [], "plain"))
+        self.assertNotIn("무조건", fin["body"])
+        self.assertIn("[연결 다듬기]", seen)
+        self.assertTrue(any("연결을 다듬었어요" in n for n in fin["notes"]))
+        self.assertIn("[연결 다듬기]", prompts.build_smooth_prompt("본문", ["무조건 오른다"]))

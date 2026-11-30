@@ -594,6 +594,17 @@ def _enforce_invest_guard(fin, system, usage, kind, place, keywords, title, rati
     body, removed = invest_guard.remove_violations(fin["body"])
     if removed:
         fin["notes"].append(f"원칙에 어긋난 문장 {len(removed)}개를 지웠어요: " + " / ".join(r[:40] for r in removed[:3]))
+        yield sse("status", {"text": "지운 문장 앞뒤가 자연스럽게 이어지도록 다듬고 있어요."})
+        try:  # 지운 자리 앞뒤 연결만 한 번 다듬음. 위반이 새로 생기거나 분량이 크게 줄면 버림
+            s_usage = {}
+            raw = llm.ask_text(system, prompts.build_smooth_prompt(body, removed), max_tokens=9000, effort=llm.EFFORT, usage=s_usage)
+            smooth = postprocess.finalize(kind, raw, place, keywords, title, 0, ratings, news_list)
+            usage = llm.merge_usage(usage, s_usage)
+            if not invest_guard.violations(smooth["body"]) and smooth["chars"] >= postprocess.count_chars(body) * 0.9:
+                body = smooth["body"]
+                fin["notes"].append("지운 자리 앞뒤 연결을 다듬었어요.")
+        except Exception:
+            app.logger.exception("smooth failed")
     body, added = invest_guard.ensure_disclaimer(body, register)
     if added:
         fin["notes"].append("개인 의견 안내 문장(투자 판단과 책임은 각자에게 있어요)을 넣었어요.")
