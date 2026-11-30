@@ -67,3 +67,13 @@ class PlanApiTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MemoFlowTest(unittest.TestCase):
+    def test_memo_flow_rule_for_place_kinds(self):
+        for kind in ("food", "hotel"):
+            sys_ = prompts.build_system(kind, False, "strict", photo_count=3)
+            self.assertIn("[메모 흐름 우선", sys_)
+            self.assertIn("작성자 메모에 적힌 순서를 따르고", sys_)  # 사진 규칙도 메모 순서 우선
+        self.assertNotIn("[메모 흐름 우선", prompts.build_system("info", False, "strict"))
+        self.assertIn("이야기 순서를 바꾸지 않습니다", prompts.plan_block({"main": "x", "subs": [], "needs": "y"}))
