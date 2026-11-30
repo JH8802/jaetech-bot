@@ -73,15 +73,16 @@ class MemoFlowTest(unittest.TestCase):
     def test_memo_flow_rule_for_place_kinds(self):
         for kind in ("food", "hotel"):
             sys_ = prompts.build_system(kind, False, "strict", photo_count=3)
-            self.assertIn("[메모 흐름 우선", sys_)
-            self.assertIn("작성자 메모에 적힌 순서를 따르고", sys_)  # 사진 규칙도 메모 순서 우선
+            self.assertIn("[글 흐름 설계 - 맛집글", sys_)
+            self.assertIn("메모 순서나 사진 순서가 아니라", sys_)  # 사진 규칙도 흐름 설계 우선
+            self.assertIn("메모에 적힌 순서는 글의 순서가 아니며", sys_)
         info = prompts.build_system("info", False, "strict")
-        self.assertIn("[메모 흐름 우선 - 정보글]", info)
-        self.assertNotIn("[메모 흐름 우선 - 맛집글", info)
-        self.assertNotIn("[메모 흐름 우선", prompts.build_system("invest", False, "strict"))
+        self.assertIn("[글 흐름 설계 - 정보글]", info)
+        self.assertNotIn("[글 흐름 설계 - 맛집글", info)
+        self.assertIn("적힌 순서는 글의 논리가 아닙니다", prompts.build_system("invest", False, "strict"))
         self.assertIn("섹션마다 최대 1문장", prompts.build_keyword_fix_prompt("본문", ["키워드"], 2000, {"키워드": 1}, "info"))
         self.assertIn("1,800자 이상", prompts.KIND_SPECS["info"])
-        self.assertIn("이야기 순서를 바꾸지 않습니다", prompts.plan_block({"main": "x", "subs": [], "needs": "y"}))
+        self.assertIn("'글 흐름 설계'를 따르며", prompts.plan_block({"main": "x", "subs": [], "needs": "y"}))
 
 
 class InvestSmoothTest(unittest.TestCase):
