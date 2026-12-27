@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from telethon import TelegramClient
 from telethon.sessions import StringSession
@@ -47,6 +48,49 @@ def make_client():
     return TelegramClient("session", API_ID, API_HASH)  # PC 로컬 테스트용 (파일 세션)
 
 
+@asynccontextmanager
+async def open_client():
+    """수집용 클라이언트를 열고, 어떤 경우에도 반드시 연결을 닫는다.
+
+    `async with TelegramClient(...)`를 바로 쓰면 로그인이 풀렸을 때 전화번호 입력을
+    기다리다 실패하면서 연결이 닫히지 않는다. 그 연결이 뒤에서 무한 재접속을 반복하므로
+    로그인 여부를 먼저 확인하고, 풀려 있으면 바로 종료한다.
+    """
+    client = make_client()
+    try:
+        await client.connect()
+        if not await client.is_user_authorized():
+            raise RuntimeError(
+                "텔레그램 로그인이 풀렸습니다. generate_string_session.py로 새 세션을 만들어 "
+                "TELETHON_STRING_SESSION 값을 교체하세요."
+            )
+        yield client
+    finally:
+        await client.disconnect()
+
+
+async def startup_check():
+    """시작할 때 연결 상태를 로그로 남긴다. (발행 없음, AI 비용 없음)"""
+    try:
+        async with open_client():
+            print("✅ 점검: 텔레그램 수집 계정 로그인 정상")
+    except Exception as e:
+        print(f"❌ 점검: 수집 계정 문제 - {type(e).__name__}: {e}")
+
+    # 토큰 오류 메시지에는 토큰 값이 섞일 수 있어 오류 종류만 출력한다.
+    try:
+        async with Bot(token=BOT_TOKEN) as bot:
+            print("✅ 점검: 봇 토큰 정상")
+            member = await bot.get_chat_member(chat_id=CHANNEL_ID, user_id=bot.id)
+            can_post = member.status == "creator" or getattr(member, "can_post_messages", False)
+            if can_post:
+                print("✅ 점검: 채널 발행 권한 정상")
+            else:
+                print(f"❌ 점검: 채널 발행 권한 없음 (현재 상태: {member.status})")
+    except Exception as e:
+        print(f"❌ 점검: 봇 토큰 또는 채널 권한 문제 - {type(e).__name__}")
+
+
 LAST_CHECK_FILE = "last_check.json"
 
 
@@ -91,8 +135,7 @@ async def job():
     last_check = get_last_check()
 
     try:
-        # ✅ 수정 1: async with 사용 → 에러가 나도 자동으로 disconnect됨
-        async with make_client() as client:
+        async with open_client() as client:
             messages = []
             for channel in CHANNELS:
                 try:
@@ -147,7 +190,7 @@ async def threads_job():
     last_check = get_last_threads_check()
 
     try:
-        async with make_client() as client:
+        async with open_client() as client:
             messages = []
             for channel in CHANNELS:
                 try:
@@ -213,6 +256,8 @@ async def main():
     print(f"📅 텔레그램 채널: 하루 {len(times)}회 자동 발행 예약 완료")
     print(f"🧵 쓰레드 초안 DM: 하루 {len(threads_times)}회 예약 완료 (08:00 / 12:00 / 18:03)")
 
+    await startup_check()
+
     # 재배포할 때마다 즉시 실행하면 last_check.json이 초기화된 상태라 같은 소식이 중복 발행되고
     # API 비용이 늘어난다. 테스트할 때만 Railway Variables에 RUN_ON_START=1 을 넣어 사용한다.
     if os.getenv("RUN_ON_START") == "1":
@@ -221,4 +266,6 @@ async def main():
 
     await asyncio.Event().wait()
 
-asyncio.run(main())
+
+if __name__ == "__main__":
+    asyncio.run(main())

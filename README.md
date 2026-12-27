@@ -144,7 +144,7 @@ python main.py
 ```bash
 python generate_string_session.py
 ```
-기존 `session.session`을 그대로 활용해서 재로그인 없이 짧은 문자열 하나로 변환해줍니다. 출력된 문자열을 그대로 `TELETHON_STRING_SESSION` 시크릿 값 칸에 붙여넣기.
+전화번호와 로그인 코드를 입력하면 새 세션 값이 클립보드에 복사됩니다. `TELETHON_STRING_SESSION` 시크릿 값 칸에 붙여넣기. Railway Variables의 같은 이름 값도 함께 교체합니다. 텔레그램에서 "다른 모든 세션 종료"를 하면 봇 로그인도 풀리므로 이 과정을 다시 해야 합니다.
 
 (참고: 처음엔 `session.session` 파일 자체를 base64로 인코딩해서 통째로 시크릿에 넣으려 했으나, 45KB 파일이 6만자 넘는 base64 문자열이 되면서 GitHub Secrets에서 계속 `base64: invalid input` 오류가 발생했습니다. Telethon의 `StringSession`으로 인증 정보만 압축해서 옮기는 방식으로 바꿔 해결했습니다.)
 
